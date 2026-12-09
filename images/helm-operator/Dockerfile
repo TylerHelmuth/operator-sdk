@@ -1,5 +1,5 @@
 # Build the manager binary
-FROM --platform=$BUILDPLATFORM golang:1.26 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27 AS builder
 ARG TARGETARCH
 
 WORKDIR /workspace
@@ -16,14 +16,12 @@ COPY . .
 # Build
 RUN GOOS=linux GOARCH=$TARGETARCH make build/helm-operator
 
-# Final image.
-FROM registry.access.redhat.com/ubi9/ubi-minimal:9.8
+# Final image. helm-operator is a static binary (CGO_ENABLED=0), so it needs no
+# OS packages. A distroless static base avoids the CVEs that come with UBI's.
+FROM gcr.io/distroless/static-debian13
 
 ENV HOME=/opt/helm \
-    USER_NAME=helm \
     USER_UID=1001
-
-RUN echo "${USER_NAME}:x:${USER_UID}:0:${USER_NAME} user:${HOME}:/sbin/nologin" >> /etc/passwd
 
 WORKDIR ${HOME}
 USER ${USER_UID}
